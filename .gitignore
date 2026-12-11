@@ -1,0 +1,25 @@
+# Course data and derived outputs are not distributed with this repository
+data/raw/
+data/processed/
+PowerBI_Output/
+outputs/
+models/*.joblib
+*.joblib
+*.pkl
+
+# Notebook execution artifacts
+.ipynb_checkpoints/
+*_executed.ipynb
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,49 @@
+table_name,column_name,data_type,business_meaning,transformation_or_notes
+cleaned_truck_finance.csv,record_uid,string,Surrogate 1:1 primary key (`TF_0001`..`TF_0968`) resolving non-unique `id`.,Generated deterministically from Excel row order.
+cleaned_truck_finance.csv,excel_row_num,integer,Exact row number (2-969) in source `truck_finance` worksheet.,Traceability link back to raw workbook.
+cleaned_truck_finance.csv,id,integer,Original record ID from `truck_finance` (966 unique across 968 rows; 1536 & 1537 duplicated).,Cast float to nullable Int64; original preserved in `raw_id`.
+cleaned_truck_finance.csv,unit_id,string,Original truck unit identifier (`Truck NNNN` or `SPOT-Truck NNNN`).,Preserved verbatim.
+cleaned_truck_finance.csv,unit_id_clean,string,Whitespace-normalized truck identifier (955 unique values); join key to `dim_unique_trucks_powerbi.csv`.,Trimmed & single-spaced.
+cleaned_truck_finance.csv,unit_prefix,string,Fleet prefix (`SPOT-Truck` vs `Truck`).,Extracted from `unit_id_clean`.
+cleaned_truck_finance.csv,status,string,Standardized operational status (`ACTIVE` or `INACTIVE`).,Uppercased mixed-case `active`/`inactive`.
+cleaned_truck_finance.csv,ownership_type,string,Standardized contract/ownership arrangement (7 clean categories incl. `Unknown`).,"Unified casing (`Owner operator owned` -> `Owner Operator Owned`, `FMV lease` -> `FMV Lease`)."
+cleaned_truck_finance.csv,financial_regime,string,Structural regime (`Company_Contract` n=288 vs `Owner_Operator_or_Unclassified` n=680).,Derived from `ownership_type`.
+cleaned_truck_finance.csv,date_acquired,date (YYYY-MM-DD),Parsed acquisition date.,"Unified ISO `YYYY-MM-DD`, US `MM/DD/YYYY`, and empty strings (`NaT`)."
+cleaned_truck_finance.csv,purchase_amount,float,Recorded purchase/financed value ($). $0 for Owner-Operator is structurally N/A.,Preserved untouched; no synthetic imputation.
+cleaned_truck_finance.csv,monthly_payment,float,Recorded monthly lease/loan installment ($).,Preserved untouched.
+cleaned_truck_finance.csv,payment_start_date,date (YYYY-MM-DD),Parsed payment schedule start date.,"Parsed mixed text formats; `""""` converted to NULL."
+cleaned_truck_finance.csv,payment_end_date,date (YYYY-MM-DD),Parsed payment schedule end date.,"Parsed mixed text formats; `""""` converted to NULL."
+cleaned_truck_finance.csv,lender,string,Commercial lessor/lender (Company Contracts) or carrier/vendor (Owner-Operators).,Trimmed; empty strings converted to NULL.
+cleaned_truck_finance.csv,lender_category,string,"Grouped entity type (`Commercial Lender / Lessor`, `Carrier / Owner-Operator Entity`, `Temp Vendor Placeholder`, `Missing`).",Derived from `lender` & `ownership_type`.
+cleaned_truck_finance.csv,make,string,Canonical OEM manufacturer name (7 makes + `Invalid (test)` + `Missing`).,"Fixed 26 raw variants/typos (`VOVLO`, `NHFRHT`, `NHVOLV`, `FRHT`, `PTRB`, `KW`, `WSTR`)."
+cleaned_truck_finance.csv,model,string,Normalized truck model or body type code.,"Standardized casing (`CASCADIA` -> `Cascadia`, `T-680` -> `T680`) & tagged invalid strings."
+cleaned_truck_finance.csv,model_specificity,string,"Whether `model` is `OEM_Model`, `Generic_Type` (`TT`/`TR`), `Invalid`, or `Missing`.",Derived classification.
+cleaned_truck_finance.csv,year,integer,Validated truck model year (`1990`–`2026`); invalid `0` and `202` converted to NULL (`raw_year` preserved).,Filtered `<1980` to NULL.
+cleaned_truck_finance.csv,purchase_odometer,float,Odometer recorded at acquisition (miles); 47.9% missing due to ingestion batch schema.,Preserved untouched.
+cleaned_truck_finance.csv,odometer,float,Current telematics/profile odometer reading (miles).,Preserved untouched.
+cleaned_truck_finance.csv,fair_market_value,float,Recorded fair market value estimate ($); 48.1% missing due to batch schema.,Preserved untouched.
+cleaned_truck_finance.csv,down_payment,float,Recorded upfront down payment ($).,Preserved untouched.
+cleaned_truck_finance.csv,interest_rate,float,"Annual percentage interest rate (% APR, e.g. 11.83 = 11.83% p.a.).",Verified against loan amortization math.
+cleaned_truck_finance.csv,balloon_payment,float,End-of-term buyout/residual balloon ($); `$1` and `$101` denote nominal buyouts.,Preserved untouched.
+cleaned_truck_finance.csv,balloon_structure,string,"Domain grouping: `None ($0)`, `Nominal Buyout ($1-$101)`, `Substantial Residual (>$101)`, `Not Recorded (NULL)`.",Derived classification.
+cleaned_truck_finance.csv,contract_term_months,float,Scheduled duration in months between `payment_start_date` and `payment_end_date`.,Derived date difference.
+cleaned_truck_finance.csv,remaining_contract_commitment,float,Estimated future monthly payments remaining after 2025-05-12 snapshot ($).,"max(0, remaining_months) * monthly_payment."
+cleaned_truck_finance.csv,theoretical_monthly_payment,float,Exact compound-interest PV amortized monthly payment for Financed & Lease Purchase contracts ($).,Compound PV formula with balloon adjustment.
+cleaned_truck_finance.csv,amortization_rel_error,float,Signed relative discrepancy `(recorded - theoretical) / theoretical`.,Diagnostic forensic feature.
+cleaned_truck_finance.csv,include_in_clean_totals,boolean,True unless row is a redundant twin of an identical duplicate contract (`System_Double_Entry` / `Near_Exact_Truck_Reentry`).,Filter `True` in Power BI sum measures to prevent double-counting.
+cleaned_truck_finance.csv,dq_issue_flag,boolean,"True if any deterministic data-quality, duplicate, chronology, or completeness rule triggered.",Deterministic audit flag.
+financial_anomaly_results.csv,ml_anomaly_score,float,Consensus ML anomaly score (0-100): `0.40*IForest + 0.35*LOF + 0.25*RobustStat` calibrated within regime.,Regime-stratified ensemble output.
+financial_anomaly_results.csv,iforest_score,float,Calibrated Isolation Forest anomaly score (0-100).,300-tree IsolationForest within regime.
+financial_anomaly_results.csv,lof_score,float,Calibrated Local Outlier Factor novelty score (0-100).,Density-based LOF(novelty=True) within regime.
+financial_anomaly_results.csv,stat_score,float,Calibrated peer-aware Robust Multivariate Tail score (0-100).,Within-ownership MAD/IQR tail scorer.
+financial_anomaly_results.csv,ml_anomaly_flag,boolean,True when `ml_anomaly_score >= ml_threshold_used` (90.0 Company / 95.0 Owner-Op).,Knee & sensitivity-validated cutoff.
+financial_anomaly_results.csv,requires_verification,boolean,True when flagged by ML ensemble OR non-trivial deterministic DQ rule.,Master Power BI investigation queue filter.
+financial_anomaly_results.csv,anomaly_status,string,"Mutually exclusive classification: `Normal / Consistent Record`, `Statistical Financial Anomaly`, `Data Quality / Completeness Issue`, or `Both Financial Anomaly & Data Quality Issue`.",Separates ML outliers from DQ defects.
+financial_anomaly_results.csv,verification_category,string,Specific business reason category for investigation.,Rule + ML attribution mapping.
+financial_anomaly_results.csv,priority_level,string,"`High Priority`, `Medium Priority`, `Low Priority`, or `None`.","Based on severity, dollar exposure, and score consensus."
+financial_anomaly_results.csv,top_contributing_features,string,Top standardized peer deviations (`rz`) driving the statistical/ML score.,Extracted from `RobustMultivariateTailScorer`.
+financial_anomaly_results.csv,flag_explanation,string,Human-readable audit explanation citing exact record values (never asserts fraud).,Combined DQ + ML attribution text.
+records_requiring_verification.csv,recommended_action,string,Concrete next step for Fleet Finance / Operations / Accounting verification.,Mapped per verification_category.
+data_quality_report.csv,issue_id,string,Unique catalog ID (`DQ-001`..`DQ-026`) for each systemic or rule-level DQ finding.,Audited across all 968 records.
+truck_finance_summary.csv,total_scope_group,string,Separates `Clean Deduplicated Scope` from `Excluded Redundant Duplicate Rows`.,Prevents accidental double-counting in Power BI.
+dim_unique_trucks_powerbi.csv,unit_id_clean,string,Unique standardized truck identifier (955 rows) acting as Power BI 1-to-Many hub.,"Connects Finance to Repairs, Distance, Odometer, and Stub tables."
